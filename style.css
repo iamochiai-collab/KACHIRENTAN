@@ -237,3 +237,10 @@ table.sc .av{width:32px;height:32px}
 .anscard{top:calc(env(safe-area-inset-top, 0px) + 8px)}
 .toast{top:calc(env(safe-area-inset-top, 0px) + 20px)}
 .modal{padding-bottom:calc(env(safe-area-inset-bottom, 0px) + 28px)}
+
+/* ===== もしも ===== */
+.theme-q.moshimo{background:#3a8fd6;color:#fff}
+.theme-tag.moshimo{background:#3a8fd6}
+.seg.kind button.moshimo.on{background:#3a8fd6;color:#fff}
+.online-badge.moshimo{background:#3a8fd6;color:#fff}
+.seg.kind button{font-size:14px;padding:10px 2px}

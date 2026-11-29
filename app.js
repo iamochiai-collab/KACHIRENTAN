@@ -7,17 +7,23 @@ const $ = id => document.getElementById(id);
 const app = $("app");
 const THEMES = window.THEMES;
 const THEMES_DEEP = window.THEMES_DEEP || [];
-// お題の種類：ふつう / DEEP / ミックス
-const KINDS = [["normal","ふつう"],["deep","DEEP"],["mix","ミックス"]];
+const THEMES_MOSHIMO = window.THEMES_MOSHIMO || [];
+// お題の種類：ふつう / もしも / DEEP / ミックス
+const KINDS = [["normal","ふつう"],["moshimo","もしも"],["deep","DEEP"],["mix","ミックス"]];
 const themeIds = kind => {
-  const n=THEMES.map((_,i)=>"n"+i), d=THEMES_DEEP.map((_,i)=>"d"+i);
-  return kind==="deep"?d : kind==="mix"?n.concat(d) : n;
+  const n=THEMES.map((_,i)=>"n"+i), m=THEMES_MOSHIMO.map((_,i)=>"m"+i), d=THEMES_DEEP.map((_,i)=>"d"+i);
+  return kind==="deep"?d : kind==="moshimo"?m : kind==="mix"?n.concat(m,d) : n;
 };
-const themeById = id => { const deep=id[0]==="d"; const t=(deep?THEMES_DEEP:THEMES)[+id.slice(1)]; return {q:t[0],opts:t[1].slice(),custom:false,deep,id}; };
+const themeById = id => {
+  const c=id[0], src=c==="d"?THEMES_DEEP:c==="m"?THEMES_MOSHIMO:THEMES, t=src[+id.slice(1)];
+  return {q:t[0],opts:t[1].slice(),custom:false,deep:c==="d",moshimo:c==="m",id};
+};
+const themeCls = t => t.deep?"deep":t.moshimo?"moshimo":"";
+const KIND_BADGE = {deep:"🔥 DEEP", moshimo:"💭 もしも"};
 const kindLabel = k => (KINDS.find(x=>x[0]===k)||KINDS[0])[1];
 function kindSegHTML(cur){
   return `<div class="seg kind">${KINDS.map(([k,l])=>`<button data-k="${k}" class="${cur===k?"on":""} ${k}">${l}</button>`).join("")}</div>
-  <p class="muted" style="margin:8px 0 0">${cur==="deep"?"🔥 DEEP：恋愛・お金・本音など、仲良しメンバー向けの深めのお題（"+THEMES_DEEP.length+"問）":cur==="mix"?"ふつうとDEEPがまざって出ます（"+(THEMES.length+THEMES_DEEP.length)+"問）":"だれとでも遊べるお題（"+THEMES.length+"問）"}</p>`;
+  <p class="muted" style="margin:8px 0 0">${cur==="deep"?"🔥 DEEP：恋愛・お金・本音など、仲良しメンバー向けの深めのお題（"+THEMES_DEEP.length+"問）":cur==="moshimo"?"💭 もしも：「もしも〜なら？」で、その人の意外な一面がわかるお題（"+THEMES_MOSHIMO.length+"問）":cur==="mix"?"ふつう・もしも・DEEPが全部まざって出ます（"+(THEMES.length+THEMES_MOSHIMO.length+THEMES_DEEP.length)+"問）":"だれとでも遊べるお題（"+THEMES.length+"問）"}</p>`;
 }
 const LET = ["A","B","C","D","E","F","G"];
 const RK = ["1着","2着","3着"];
@@ -108,15 +114,15 @@ function bannerHTML(top, name, sub, av){
 }
 function themeCardHTML(theme, tag){
   return `<div class="card">
-    <span class="theme-tag ${theme.deep?"deep":""}">${theme.deep?"🔥 DEEP":tag}</span>
-    <div class="theme-q ${theme.deep?"deep":""}">${esc(theme.q)}</div>
+    <span class="theme-tag ${themeCls(theme)}">${KIND_BADGE[themeCls(theme)]||tag}</span>
+    <div class="theme-q ${themeCls(theme)}">${esc(theme.q)}</div>
     <div class="opts">${theme.opts.map((o,i)=>`<div class="opt static">${letB(i)}${esc(o)}</div>`).join("")}</div>
   </div>`;
 }
 function pickHTML(theme, pick, note){
   const slot=r=>{ const v=pick[r]; return `<div class="slot ${v!==undefined?"f s"+(r+1):""}" data-slot="${r}"><div class="rk">${RK[r]}</div><div class="v">${v!==undefined?letB(v,"mini")+esc(theme.opts[v]):"？"}</div></div>`; };
   return `<div class="card">
-    <div class="theme-q ${theme.deep?"deep":""}" style="margin-top:-6px">${esc(theme.q)}</div>
+    <div class="theme-q ${themeCls(theme)}" style="margin-top:-6px">${esc(theme.q)}</div>
     <p class="muted" style="margin:6px 0 0">${note}</p>
     <div class="slots">${slot(0)}${slot(1)}${slot(2)}</div>
     <div class="opts">${theme.opts.map((o,i)=>{ const r=pick.indexOf(i); return `<button class="opt ${r>=0?"sel r"+(r+1):""}" data-o="${i}">${letB(i)}${esc(o)}${r>=0?`<span class="badge">${RK[r]}</span>`:""}</button>`; }).join("")}</div>
@@ -551,7 +557,7 @@ const guessersOf = R => { const s=ST(R), q=qPidOf(R); return (s.order||[]).filte
 function onlineHeader(R){
   const s=ST(R);
   const left = s.phase==="lobby" ? "ロビー" : s.phase==="final" ? "最終結果" : `第${s.round+1}レース / 全${s.total}`;
-  return `<div class="bar"><span class="race">${left}<span class="online-badge">部屋 ${esc(O.id)}</span>${s.phase!=="lobby"&&s.kind==="deep"?`<span class="online-badge deep">🔥DEEP</span>`:""}</span><button class="iconbtn" id="hrules">ルール</button></div>`;
+  return `<div class="bar"><span class="race">${left}<span class="online-badge">部屋 ${esc(O.id)}</span>${s.phase!=="lobby"&&KIND_BADGE[s.kind]?`<span class="online-badge ${s.kind}">${KIND_BADGE[s.kind]}</span>`:""}</span><button class="iconbtn" id="hrules">ルール</button></div>`;
 }
 function scoreList(R, withPlus){
   const s=ST(R), sc=R.scores||{}, last=s.last||{}, q=qPidOf(R);
@@ -625,7 +631,7 @@ function vLobby(R){
     <div class="seg">${[1,2,3].map(n=>`<button data-l="${n}" class="${laps===n?"on":""}">${n}周</button>`).join("")}</div>
     <p class="muted" style="margin:8px 0 0">1周 ＝ 全員が1回ずつ出題（${on.length*laps}レース）</p></div>
   <button class="btn" id="start" ${on.length<2?"disabled":""}>${on.length<2?"あと1人以上まってね":"スタート！"}</button>`:`
-  <div class="ctrl-wait">👑 ${esc(nameOf(R,R.host))}さんがスタートするのを待ってね<br>（お題：${kind==="deep"?"🔥 DEEP":kindLabel(kind)}・${laps}周）</div>
+  <div class="ctrl-wait">👑 ${esc(nameOf(R,R.host))}さんがスタートするのを待ってね<br>（お題：${KIND_BADGE[kind]||kindLabel(kind)}・${laps}周）</div>
   ${hostOff?`<div class="gap"></div><button class="btn gold small" id="takeover">ホストを引きつぐ</button>`:""}`}
   <div class="gap"></div><button class="btn ghost small" id="leave">部屋を出る</button>`,
   bind(){
@@ -700,7 +706,7 @@ function vAnswer(R){
       $("ok").onclick=()=>{
         if(L.pick.length<3) return;
         const used=(s.used||[]).slice(); if(!L.draft.custom) used.push(L.draft.id);
-        O.be.update(O.id,{"state/theme":{q:L.draft.q,opts:L.draft.opts,custom:!!L.draft.custom,deep:!!L.draft.deep},answer:L.pick.slice(),"state/used":used,"state/phase":"guess",guesses:null});
+        O.be.update(O.id,{"state/theme":{q:L.draft.q,opts:L.draft.opts,custom:!!L.draft.custom,deep:!!L.draft.deep,moshimo:!!L.draft.moshimo},answer:L.pick.slice(),"state/used":used,"state/phase":"guess",guesses:null});
       };
     }};
   }
