@@ -17,6 +17,6 @@
 ## ファイル
 - `themes.js` … ふつうのお題（200問・7つの選択肢）
 - `themes_deep.js` … DEEPのお題（100問・仲良しメンバー向け）
-- `themes_moshimo.js` … もしものお題（60問）
+- `themes_moshimo.js` … IFモード（もしも〜なら？）のお題（60問）
 - `firebase-config.js` … Firebase の設定（空だとデモモード）
 - `database.rules.json` … Realtime Database のルール

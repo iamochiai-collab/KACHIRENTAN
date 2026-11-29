@@ -8,8 +8,8 @@ const app = $("app");
 const THEMES = window.THEMES;
 const THEMES_DEEP = window.THEMES_DEEP || [];
 const THEMES_MOSHIMO = window.THEMES_MOSHIMO || [];
-// お題の種類：ふつう / もしも / DEEP / ミックス
-const KINDS = [["normal","ふつう"],["moshimo","もしも"],["deep","DEEP"],["mix","ミックス"]];
+// お題の種類：ふつう / IF / DEEP / ミックス
+const KINDS = [["normal","ふつう"],["moshimo","IF"],["deep","DEEP"],["mix","ミックス"]];
 const themeIds = kind => {
   const n=THEMES.map((_,i)=>"n"+i), m=THEMES_MOSHIMO.map((_,i)=>"m"+i), d=THEMES_DEEP.map((_,i)=>"d"+i);
   return kind==="deep"?d : kind==="moshimo"?m : kind==="mix"?n.concat(m,d) : n;
@@ -19,11 +19,11 @@ const themeById = id => {
   return {q:t[0],opts:t[1].slice(),custom:false,deep:c==="d",moshimo:c==="m",id};
 };
 const themeCls = t => t.deep?"deep":t.moshimo?"moshimo":"";
-const KIND_BADGE = {deep:"🔥 DEEP", moshimo:"💭 もしも"};
+const KIND_BADGE = {deep:"🔥 DEEP", moshimo:"💭 IF"};
 const kindLabel = k => (KINDS.find(x=>x[0]===k)||KINDS[0])[1];
 function kindSegHTML(cur){
   return `<div class="seg kind">${KINDS.map(([k,l])=>`<button data-k="${k}" class="${cur===k?"on":""} ${k}">${l}</button>`).join("")}</div>
-  <p class="muted" style="margin:8px 0 0">${cur==="deep"?"🔥 DEEP：恋愛・お金・本音など、仲良しメンバー向けの深めのお題（"+THEMES_DEEP.length+"問）":cur==="moshimo"?"💭 もしも：「もしも〜なら？」で、その人の意外な一面がわかるお題（"+THEMES_MOSHIMO.length+"問）":cur==="mix"?"ふつう・もしも・DEEPが全部まざって出ます（"+(THEMES.length+THEMES_MOSHIMO.length+THEMES_DEEP.length)+"問）":"だれとでも遊べるお題（"+THEMES.length+"問）"}</p>`;
+  <p class="muted" style="margin:8px 0 0">${cur==="deep"?"🔥 DEEP：恋愛・お金・本音など、仲良しメンバー向けの深めのお題（"+THEMES_DEEP.length+"問）":cur==="moshimo"?"💭 IF：「もしも〜なら？」で、その人の意外な一面がわかるお題（"+THEMES_MOSHIMO.length+"問）":cur==="mix"?"ふつう・IF・DEEPが全部まざって出ます（"+(THEMES.length+THEMES_MOSHIMO.length+THEMES_DEEP.length)+"問）":"だれとでも遊べるお題（"+THEMES.length+"問）"}</p>`;
 }
 const LET = ["A","B","C","D","E","F","G"];
 const RK = ["1着","2着","3着"];
