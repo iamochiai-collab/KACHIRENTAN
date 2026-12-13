@@ -508,8 +508,9 @@ async function joinRoom(id,name){
     // 同じ名前でおやすみ中の人がいたら、その人として入りなおす
     const same=Object.entries(ps).find(([k,p])=>k!==pid&&p.name===name);
     if(same){
-      if(same[1].online===false){ pid=same[0]; setPid(id,pid); }
-      else { toast("同じ名前の人がいます。名前を変えてね"); return; }
+      if(same[1].online===false || await askYesNo(`「${esc(name)}」さんは、もう部屋にいることになっています。<br>あなたですか？`,"はい、入りなおす","いいえ、名前を変える")){
+        pid=same[0]; setPid(id,pid);
+      } else return;
     }
     if(!ps[pid] && Object.keys(ps).length>=MAX_ONLINE){ toast(`満員です（${MAX_ONLINE}人まで）`); return; }
     const patch={};
@@ -518,7 +519,20 @@ async function joinRoom(id,name){
     else patch[`players/${pid}`]={name,av:pickAv(usedAv),joinedAt:Date.now(),online:true};
     await O.be.update(id,patch);
     enterRoom(id);
+    if(inGame(room)) await joinGame();
   }catch(e){ console.error(e); toast("部屋に入れませんでした"); }
+}
+async function joinGame(){
+  const R=await O.be.get(O.id); if(!R) return;
+  const s=ST(R), pid=O.pid;
+  if(!inGame(R) || (s.order||[]).includes(pid)) return;
+  const laps=(R.settings&&R.settings.laps)||1;
+  const order=(s.order||[]).concat(pid);
+  const qList=qListOf(s).slice(); for(let l=0;l<laps;l++) qList.push(pid);
+  const patch={"state/order":order,"state/qList":qList,"state/total":qList.length};
+  if(!(R.scores&&R.scores[pid])) patch[`scores/${pid}`]=0;
+  await O.be.update(O.id,patch);
+  toast("ゲームに参加しました！");
 }
 function enterRoom(id){
   O.id=id; O.pid=myPid(id); O.lastHTML=""; O.lastKey="";
@@ -544,6 +558,18 @@ function leaveRoom(){
   viewOnlineEntry("");
 }
 
+// はい／いいえを聞く小さな画面
+function askYesNo(html,yes,no){
+  return new Promise(res=>{
+    const bg=document.createElement("div"); bg.className="modal-bg";
+    bg.innerHTML=`<div class="modal"><p style="font-weight:900;font-size:17px;line-height:1.6;margin:0 0 14px">${html}</p>
+      <button class="btn" id="ynYes">${yes}</button><div class="gap"></div><button class="btn ghost" id="ynNo">${no}</button></div>`;
+    document.body.appendChild(bg);
+    bg.querySelector("#ynYes").onclick=()=>{ bg.remove(); res(true); };
+    bg.querySelector("#ynNo").onclick=()=>{ bg.remove(); res(false); };
+  });
+}
+
 // ---- 部屋データのヘルパー ----
 const allPlayers = R => Object.entries(R.players||{}).map(([id,p])=>({id,...p})).sort((a,b)=>a.joinedAt-b.joinedAt);
 const onlinePlayers = R => allPlayers(R).filter(p=>p.online!==false);
@@ -551,7 +577,9 @@ const nameOf = (R,pid) => (R.players&&R.players[pid]&&R.players[pid].name) || "�
 const avOf = (R,pid) => (R.players&&R.players[pid]&&R.players[pid].av) || "av01";
 const isOnline = (R,pid) => !!(R.players&&R.players[pid]&&R.players[pid].online!==false);
 const ST = R => R.state||{phase:"lobby"};
-const qPidOf = R => { const s=ST(R); return s.order ? s.order[s.round % s.order.length] : null; };
+const qListOf = s => s.qList || (s.order ? Array.from({length:s.total||s.order.length},(_,r)=>s.order[r % s.order.length]) : []);
+const qPidOf = R => { const s=ST(R); return qListOf(s)[s.round] || null; };
+const inGame = R => { const p=ST(R).phase; return p && p!=="lobby" && p!=="final"; };
 const guessersOf = R => { const s=ST(R), q=qPidOf(R); return (s.order||[]).filter(p=>p!==q); };
 
 function onlineHeader(R){
@@ -581,13 +609,15 @@ function renderOnline(){
     case "final":  v=vFinal(R); break;
     default:       v=vLobby(R);
   }
-  const html=onlineHeader(R)+v.html;
+  const outside = inGame(R) && !(s.order||[]).includes(O.pid);
+  const html=onlineHeader(R)+(outside?`<div class="card center" style="border:3px solid var(--gold)"><p style="margin:0 0 10px;font-weight:900">いまは見ているだけになっています</p><button class="btn gold" id="joinGame">このゲームに参加する</button></div>`:"")+v.html;
   if(html===O.lastHTML && key===O.lastKey) return;
   const sameScreen = key===O.lastKey;
   const y=window.scrollY;
   app.innerHTML=html; O.lastHTML=html; O.lastKey=key;
   if(sameScreen) window.scrollTo(0,y); else scrollTop();
   const h=$("hrules"); if(h) h.onclick=showRules;
+  const jg=$("joinGame"); if(jg) jg.onclick=()=>{ jg.disabled=true; joinGame(); };
   if(v.bind) v.bind();
 }
 function rerender(){ O.lastHTML=""; renderOnline(); }
@@ -610,7 +640,7 @@ function autoAdvance(R){
 // ---- ロビー ----
 function vLobby(R){
   const ps=allPlayers(R), host=R.host===O.pid, laps=(R.settings&&R.settings.laps)||1, kind=(R.settings&&R.settings.kind)||"normal";
-  const on=onlinePlayers(R);
+  const on=allPlayers(R);
   const url=location.origin+location.pathname+"?room="+O.id;
   const hostOff=!isOnline(R,R.host);
   return { html:`
@@ -622,7 +652,7 @@ function vLobby(R){
   </div>
   <div class="card">
     <h2>参加者（${on.length}人）</h2>
-    <ul class="plist">${ps.map(p=>`<li class="${p.online===false?"off":""}"><span class="dot"></span>${p.id===O.pid?`<button class="avbtn" id="myav">${avHTML(p.av)}</button>`:avHTML(p.av)}${R.host===p.id?"👑":""}${esc(p.name)}${p.id===O.pid?`<span class="tag me">あなた</span>`:p.online===false?`<span class="tag">おやすみ</span>`:""}</li>`).join("")}</ul>
+    <ul class="plist">${ps.map(p=>`<li class="${p.online===false?"off":""}"><span class="dot"></span>${p.id===O.pid?`<button class="avbtn" id="myav">${avHTML(p.av)}</button>`:avHTML(p.av)}${R.host===p.id?"👑":""}${esc(p.name)}${p.id===O.pid?`<span class="tag me">あなた</span>`:p.online===false?`<span class="tag">おやすみ</span>${host?`<button class="kick" data-kick="${p.id}">外す</button>`:""}`:""}</li>`).join("")}</ul>
     <p class="muted" style="margin:8px 0 0">自分のアイコンをタップすると変えられます</p>
   </div>
   ${host?`
@@ -641,13 +671,16 @@ function vLobby(R){
     const t=$("takeover"); if(t) t.onclick=()=>O.be.update(O.id,{host:O.pid});
     if(host){
       app.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>O.be.update(O.id,{"settings/laps":+b.dataset.l}));
+      app.querySelectorAll("[data-kick]").forEach(b=>b.onclick=()=>O.be.update(O.id,{[`players/${b.dataset.kick}`]:null}));
       app.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>O.be.update(O.id,{"settings/kind":b.dataset.k}));
       $("start").onclick=()=>{
-        const order=onlinePlayers(R).map(p=>p.id);
+        // スマホの画面が消えて「おやすみ」になっている人も、部屋にいる人は全員入れる
+        const order=allPlayers(R).map(p=>p.id);
         if(order.length<2) return;
         const scores={}; order.forEach(p=>scores[p]=0);
+        const qList=[]; for(let l=0;l<laps;l++) qList.push(...order);
         O.be.update(O.id,{
-          state:{phase:"answer",round:0,total:order.length*laps,order,used:[],kind,gameId:Date.now()},
+          state:{phase:"answer",round:0,total:qList.length,order,qList,used:[],kind,gameId:Date.now()},
           scores, answer:null, guesses:null
         });
       };
@@ -789,7 +822,7 @@ function vReveal(R){
 // ---- レース終了 ----
 function vScore(R){
   const s=ST(R), host=R.host===O.pid, last=s.round+1>=s.total;
-  const nextQ=s.order[(s.round+1)%s.order.length];
+  const nextQ=qListOf(s)[s.round+1];
   return { html:`
   <div class="card"><h2>📋 第${s.round+1}レース 終了</h2>${scoreTableHTML(scoreList(R,true))}</div>
   ${!last?`<p class="center" style="color:#fff;font-weight:900">次の出題者は <span style="background:var(--gold);color:#3b2a00;padding:2px 10px;border-radius:8px">${avHTML(avOf(R,nextQ))}${esc(nameOf(R,nextQ))}</span> さん</p>`:""}

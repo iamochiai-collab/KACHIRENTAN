@@ -244,3 +244,5 @@ table.sc .av{width:32px;height:32px}
 .seg.kind button.moshimo.on{background:#3a8fd6;color:#fff}
 .online-badge.moshimo{background:#3a8fd6;color:#fff}
 .seg.kind button{font-size:14px;padding:10px 2px}
+.plist li .kick{margin-left:6px;background:#efe6d0;color:#7a6d52;border-radius:999px;padding:2px 10px;font-weight:900;font-size:12px}
+.plist li.off .kick{opacity:1}
