@@ -449,7 +449,8 @@ function viewOnlineEntry(prefill){
   const name=store.get("krt_name","");
   app.innerHTML=`
   <div class="bar"><span class="race">みんなのスマホで</span><button class="iconbtn" id="back">← もどる</button></div>
-  ${O.be.demo?`<div class="demo-note">⚠️ いまは<b>デモモード</b>です（Firebase未設定）。同じブラウザの別タブ同士でだけ遊べます。</div>`:""}
+  ${navigator.onLine===false?`<div class="demo-note">📵 いまはネットにつながっていません。みんなのスマホで遊ぶにはネットが必要です。電波がないときは「1台を回して遊ぶ」で遊べます。</div>`:""}
+  ${O.be.demo&&!((window.FIREBASE_CONFIG||{}).databaseURL)?`<div class="demo-note">⚠️ いまは<b>デモモード</b>です（Firebase未設定）。同じブラウザの別タブ同士でだけ遊べます。</div>`:""}
   <div class="card">
     <h2>あなたの名前</h2>
     <input class="field" id="nm" maxlength="8" placeholder="なまえ" value="${esc(name)}" style="font-size:20px;font-weight:900">
@@ -469,7 +470,7 @@ function viewOnlineEntry(prefill){
     <button class="btn gold" id="join">入る</button>
   </div>`}`;
   $("back").onclick=()=>{ history.replaceState(null,"",location.pathname); viewHome(); };
-  const getName=()=>{ const n=$("nm").value.trim(); if(!n){ toast("名前を入れてね"); $("nm").focus(); return null; } store.set("krt_name",n); return n; };
+  const getName=()=>{ if(navigator.onLine===false){ toast("ネットにつながっていません"); return null; } const n=$("nm").value.trim(); if(!n){ toast("名前を入れてね"); $("nm").focus(); return null; } store.set("krt_name",n); return n; };
   if(prefill){
     $("join").onclick=()=>{ const n=getName(); if(n) joinRoom(prefill,n); };
     $("other").onclick=()=>{ history.replaceState(null,"",location.pathname); viewOnlineEntry(""); };
@@ -851,6 +852,10 @@ function vFinal(R){
 }
 
 // ===================== スタート =====================
+// 電波がなくても遊べるように（ホーム画面に追加したときも）
+if("serviceWorker" in navigator && location.protocol==="https:"){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
 (function boot(){
   const m=location.search.match(/[?&]room=([A-Za-z0-9]{4,8})/);
   if(m) viewOnlineEntry(m[1].toUpperCase());
